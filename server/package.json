@@ -1,0 +1,31 @@
+{
+  "name": "applytrack-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --import ./tests/setup.js --test \"tests/unit/*.test.js\"",
+    "test:integration": "node --import ./tests/setup.js --test --test-concurrency=1 \"tests/integration/*.test.js\""
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "nodemon": "^3.1.14",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2"
+  }
+}
