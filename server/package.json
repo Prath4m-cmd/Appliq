@@ -12,6 +12,7 @@
     "test:integration": "node --import ./tests/setup.js --test --test-concurrency=1 \"tests/integration/*.test.js\""
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -21,6 +22,7 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "nodemailer": "^10.6.10",
     "nodemon": "^3.1.14",
     "zod": "^3.25.76"
   },
