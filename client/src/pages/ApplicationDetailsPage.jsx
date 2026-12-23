@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, Pencil, SearchX, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import ApplicationFormModal from '../components/applications/ApplicationFormModal.jsx';
 import Timeline from '../components/applications/Timeline.jsx';
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, Skeleton, Spinner } from '../components/common/
 import { useToast } from '../context/ToastContext.jsx';
 import { useApplication, useApplicationEvents, useDeleteApplication } from '../hooks/useApplications.js';
 import { formatAppliedDate, formatDateTime, isHttpUrl } from '../utils/format.js';
+import { resumeService } from '../services/resumeService.js';
 
 function Detail({ label, children }) {
   return (
@@ -30,6 +31,47 @@ export default function ApplicationDetailsPage() {
   const del = useDeleteApplication();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [attachedResume, setAttachedResume] = useState(null);
+  const [resumeLoading, setResumeLoading] = useState(false);
+
+  useEffect(() => {
+    const resumeId = app.data?.resumeId;
+
+    if (!resumeId) {
+      setAttachedResume(null);
+      setResumeLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function fetchAttachedResume() {
+      try {
+        setResumeLoading(true);
+
+        const resumes = await resumeService.list();
+        const found = resumes.find((resume) => resume.id === resumeId);
+
+        if (!cancelled) {
+          setAttachedResume(found || null);
+        }
+      } catch {
+        if (!cancelled) {
+          setAttachedResume(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setResumeLoading(false);
+        }
+      }
+    }
+
+    fetchAttachedResume();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [app.data?.resumeId]);
 
   const back = <Link to="/applications" className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"><ArrowLeft size={15} /> All applications</Link>;
 
@@ -40,6 +82,44 @@ export default function ApplicationDetailsPage() {
   }
 
   const a = app.data;
+
+  async function handleResumePreview() {
+    try {
+      const access = await resumeService.getAccess(attachedResume.id);
+      window.open(access.accessUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      toast.error(err.userMessage || 'Unable to preview resume.');
+    }
+  }
+
+  async function handleResumeDownload() {
+    try {
+      const access = await resumeService.getAccess(attachedResume.id);
+
+      const response = await fetch(access.accessUrl);
+
+      if (!response.ok) {
+        throw new Error('Failed to download resume.');
+      }
+
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = attachedResume.originalName;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      toast.error(
+        err.userMessage || err.message || 'Unable to download resume.'
+      );
+    }
+  }
 
   async function onDelete() {
     try {
@@ -90,6 +170,50 @@ export default function ApplicationDetailsPage() {
               </div>
             </dl>
           </Card>
+          <Card
+            title="Attached resume"
+            action={
+              <Link
+                to="/resumes"
+                className="text-xs font-medium text-accent hover:underline"
+              >
+                View all resumes
+              </Link>
+            }
+          >
+            <div className="space-y-3 px-5 py-4">
+              {resumeLoading ? (
+                <p className="text-sm text-muted">Loading attached resume...</p>
+              ) : attachedResume ? (
+                <>
+                  <div>
+                    <p className="text-sm font-medium text-ink">
+                      {attachedResume.displayName}
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted">
+                      {attachedResume.format.toUpperCase()} ·{' '}
+                      {(attachedResume.bytes / 1024).toFixed(1)} KB
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={handleResumePreview}>
+                      Preview
+                    </Button>
+
+                    <Button variant="secondary" onClick={handleResumeDownload}>
+                      Download
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted">
+                  No resume attached to this application.
+                </p>
+              )}
+            </div>
+          </Card>
           <Card title="Notes"><p className="whitespace-pre-wrap break-words px-5 py-4 text-sm leading-relaxed text-ink">{a.notes || <span className="text-faint">No notes yet. Use Edit to add some.</span>}</p></Card>
           <Card title="Job description"><p className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap break-words px-5 py-4 text-sm leading-relaxed text-ink">{a.jobDescription || <span className="text-faint">No job description saved.</span>}</p></Card>
         </div>
@@ -97,7 +221,7 @@ export default function ApplicationDetailsPage() {
         <Card title="Activity timeline" className="h-fit">
           {events.isLoading ? <div className="space-y-4 p-5"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
             : events.isError ? <ErrorState message={events.error.userMessage} onRetry={events.refetch} />
-            : <Timeline events={events.data} />}
+              : <Timeline events={events.data} />}
         </Card>
       </div>
 

@@ -1,4 +1,4 @@
-import { Columns3, LayoutDashboard, LogOut, Settings, Table2, X } from 'lucide-react';
+import { Columns3, FileText, LayoutDashboard, LogOut, Settings, Table2, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Brand from './Brand.jsx';
@@ -7,6 +7,7 @@ const nav = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/applications', label: 'Applications', icon: Table2 },
   { to: '/pipeline', label: 'Pipeline', icon: Columns3 },
+  { to: '/resumes', label: 'Resume Vault', icon: FileText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

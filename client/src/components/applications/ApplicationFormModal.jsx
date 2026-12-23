@@ -7,11 +7,31 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { EMPLOYMENT_TYPES, STATUSES } from '../../utils/constants.js';
 import { isHttpUrl, toDateInput, todayInput } from '../../utils/format.js';
 import { allowedStatuses } from '../../utils/statusRules.js';
+import { resumeService } from '../../services/resumeService.js';
 
-const blank = () => ({ company: '', role: '', location: '', employmentType: 'Full-time', status: 'Applied', appliedDate: todayInput(), jobUrl: '', jobDescription: '', notes: '' });
+const blank = () => ({
+  company: '',
+  role: '',
+  location: '',
+  employmentType: 'Full-time',
+  status: 'Applied',
+  appliedDate: todayInput(),
+  jobUrl: '',
+  jobDescription: '',
+  notes: '',
+  resumeId: '',
+});
 const fromApplication = (a) => ({
-  company: a.company, role: a.role, location: a.location || '', employmentType: a.employmentType, status: a.status,
-  appliedDate: toDateInput(a.appliedDate), jobUrl: a.jobUrl || '', jobDescription: a.jobDescription || '', notes: a.notes || '',
+  company: a.company,
+  role: a.role,
+  location: a.location || '',
+  employmentType: a.employmentType,
+  status: a.status,
+  appliedDate: toDateInput(a.appliedDate),
+  jobUrl: a.jobUrl || '',
+  jobDescription: a.jobDescription || '',
+  notes: a.notes || '',
+  resumeId: a.resumeId || '',
 });
 
 function validate(f) {
@@ -32,10 +52,31 @@ export default function ApplicationFormModal({ open, onClose, application }) {
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [resumes, setResumes] = useState([]);
+  const [resumesLoading, setResumesLoading] = useState(false);
   const pending = create.isPending || update.isPending;
 
   useEffect(() => {
-    if (open) { setForm(application ? fromApplication(application) : blank()); setErrors({}); setFormError(''); }
+    if (!open) return;
+
+    setForm(application ? fromApplication(application) : blank());
+    setErrors({});
+    setFormError('');
+    setResumes([]);
+
+    async function fetchResumes() {
+      try {
+        setResumesLoading(true);
+        const data = await resumeService.list();
+        setResumes(data);
+      } catch (err) {
+        setFormError(err.userMessage || 'Failed to load resumes.');
+      } finally {
+        setResumesLoading(false);
+      }
+    }
+
+    fetchResumes();
   }, [open, application]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -47,8 +88,14 @@ export default function ApplicationFormModal({ open, onClose, application }) {
     setFormError('');
     if (Object.keys(next).length) return;
 
-    const data = { ...form, company: form.company.trim(), role: form.role.trim(), location: form.location.trim(), jobUrl: form.jobUrl.trim() };
-    try {
+    const data = {
+      ...form,
+      company: form.company.trim(),
+      role: form.role.trim(),
+      location: form.location.trim(),
+      jobUrl: form.jobUrl.trim(),
+      resumeId: form.resumeId || null,
+    }; try {
       if (editing) await update.mutateAsync({ id: application.id, data });
       else await create.mutateAsync(data);
       toast.success(editing ? 'Application updated' : 'Application added');
@@ -64,7 +111,7 @@ export default function ApplicationFormModal({ open, onClose, application }) {
   return (
     <Modal
       open={open}
-      onClose={pending ? () => {} : onClose}
+      onClose={pending ? () => { } : onClose}
       title={editing ? 'Edit application' : 'Add application'}
       description={editing ? `${application.role} at ${application.company}` : 'Track a new job application.'}
       size="lg"
@@ -84,6 +131,28 @@ export default function ApplicationFormModal({ open, onClose, application }) {
         <Select label="Status" value={form.status} onChange={set('status')} options={statusOptions} error={errors.status} hint={editing && statusOptions.length < STATUSES.length ? 'Rejected and withdrawn applications can only be reopened as Applied.' : undefined} />
         <Input label="Applied date" type="date" value={form.appliedDate} onChange={set('appliedDate')} error={errors.appliedDate} />
         <div className="sm:col-span-2"><Input label="Job URL" type="url" value={form.jobUrl} onChange={set('jobUrl')} error={errors.jobUrl} placeholder="https://" /></div>
+        <div className="sm:col-span-2">
+          <Select
+            label="Attach resume (optional)"
+            value={form.resumeId}
+            onChange={set('resumeId')}
+            disabled={resumesLoading}
+            options={[
+              { value: '', label: 'No resume attached' },
+              ...resumes.map((resume) => ({
+                value: resume.id,
+                label: resume.displayName,
+              })),
+            ]}
+            hint={
+              resumesLoading
+                ? 'Loading your resumes...'
+                : resumes.length === 0
+                  ? 'No resumes uploaded. Upload one from Resume Vault.'
+                  : 'Choose a resume for this application.'
+            }
+          />
+        </div>
         <div className="sm:col-span-2"><Textarea label="Job description" rows={4} value={form.jobDescription} onChange={set('jobDescription')} error={errors.jobDescription} maxLength={10000} /></div>
         <div className="sm:col-span-2"><Textarea label="Notes" rows={3} value={form.notes} onChange={set('notes')} error={errors.notes} maxLength={5000} /></div>
       </form>

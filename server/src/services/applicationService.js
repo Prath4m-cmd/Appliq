@@ -3,8 +3,26 @@ import { ApplicationEvent } from '../models/ApplicationEvent.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkTransition, diffTrackedFields } from '../utils/applicationRules.js';
 import { escapeRegex } from '../utils/text.js';
+import { Resume } from '../models/Resume.js';
 
 const notFound = () => new ApiError(404, 'Application not found', 'APPLICATION_NOT_FOUND');
+
+async function validateResumeOwnership(userId, resumeId) {
+  if (!resumeId) return;
+
+  const resume = await Resume.findOne({
+    _id: resumeId,
+    userId,
+  });
+
+  if (!resume) {
+    throw new ApiError(
+      404,
+      'Resume not found',
+      'RESUME_NOT_FOUND',
+    );
+  }
+}
 
 /** Ownership is enforced in the query itself: every lookup includes userId. */
 async function findOwned(userId, id) {
@@ -33,6 +51,7 @@ export async function listApplications(userId, { page, limit, q, status, sortBy,
 export const getApplication = (userId, id) => findOwned(userId, id);
 
 export async function createApplication(userId, input, { source = 'Manual' } = {}) {
+  await validateResumeOwnership(userId, input.resumeId);
   const app = await Application.create({ ...input, userId, source });
   await ApplicationEvent.create({
     userId,
@@ -46,6 +65,10 @@ export async function createApplication(userId, input, { source = 'Manual' } = {
 
 export async function updateApplication(userId, id, input) {
   const app = await findOwned(userId, id);
+  if (input.resumeId !== undefined) {
+    await validateResumeOwnership(userId, input.resumeId);
+  }
+
   const { status: nextStatus, ...rest } = input;
 
   let statusChange = null;

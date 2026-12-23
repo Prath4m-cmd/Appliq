@@ -9,6 +9,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import PipelinePage from './pages/PipelinePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import ResumeVaultPage from './pages/ResumeVaultPage.jsx';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/applications/:id" element={<ApplicationDetailsPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
+          <Route path="/resumes" element={<ResumeVaultPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

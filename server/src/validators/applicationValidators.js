@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EMPLOYMENT_TYPES, STATUSES } from '../utils/constants.js';
 import { isHttpUrl } from '../utils/text.js';
+import mongoose from 'mongoose';
 
 const text = (max, label) => z.string().trim().max(max, `${label} must be at most ${max} characters`);
 
@@ -12,9 +13,16 @@ const dateField = z.preprocess(
     .optional(),
 );
 
+const resumeIdField = z
+  .string()
+  .refine((id) => mongoose.Types.ObjectId.isValid(id), 'Invalid resume ID')
+  .nullable()
+  .optional();
+
 const fields = {
   company: z.string({ required_error: 'Company is required' }).trim().min(1, 'Company is required').max(120, 'Company must be at most 120 characters'),
   role: z.string({ required_error: 'Role is required' }).trim().min(1, 'Role is required').max(120, 'Role must be at most 120 characters'),
+  resumeId: resumeIdField,
   location: text(120, 'Location').optional(),
   employmentType: z.enum(EMPLOYMENT_TYPES, { message: `Employment type must be one of: ${EMPLOYMENT_TYPES.join(', ')}` }),
   status: z.enum(STATUSES, { message: `Status must be one of: ${STATUSES.join(', ')}` }),
@@ -24,6 +32,7 @@ const fields = {
     .optional(),
   jobDescription: text(10000, 'Job description').optional(),
   notes: text(5000, 'Notes').optional(),
+  
 };
 
 // Unknown keys (userId, source, _id, ...) are stripped by Zod -> no mass assignment.
